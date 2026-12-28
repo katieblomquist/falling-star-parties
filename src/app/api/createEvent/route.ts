@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { emailService } from "@/lib/emailService";
 import { generateEmailTemplate } from "@/lib/emailTemplate";
 import { logger } from "@/lib/logger";
+import { calculateTravelFee } from "@/lib/travelFee";
 
 function buildQstashPublishUrl(qstashUrl: string, automationServiceUrl: string) {
   const normalizedQstashUrl = qstashUrl.replace(/\/+$/, "");
@@ -37,7 +38,6 @@ export async function POST(request: NextRequest) {
       additionalInfo,
       agreeToTos,
       captchaToken,
-      travelFee,
     } = body;
 
     // 1. Verify reCAPTCHA
@@ -73,6 +73,17 @@ export async function POST(request: NextRequest) {
       extrasCount: extrasIds.length,
     });
 
+    // Calculate the authoritative fee on the server; a browser estimate is never trusted.
+    let travelFee: number | null = null;
+    let travelFeeStatus: "calculated" | "needs_review" = "needs_review";
+    try {
+      if (typeof address !== "string") throw new Error("Invalid address");
+      travelFee = (await calculateTravelFee(address)).fee;
+      travelFeeStatus = "calculated";
+    } catch {
+      requestLogger.warn("Travel fee requires manual review");
+    }
+
     // 2. Send email notification to Katie (user waits for this)
     const emailData = {
       firstName,
@@ -91,7 +102,9 @@ export async function POST(request: NextRequest) {
       numChildren,
       locationPref,
       photoPref,
-      additionalInfo,
+      additionalInfo: travelFeeStatus === "needs_review"
+        ? [additionalInfo, "Travel fee could not be calculated; review before finalizing."].filter(Boolean).join("\n")
+        : additionalInfo,
     };
 
     const { html, subject } = generateEmailTemplate(emailData);
@@ -114,7 +127,7 @@ export async function POST(request: NextRequest) {
         firstName, lastName, email, phone, dateTime, address, packageId,
         characterSelections, extrasIds, eventType, childName, childAge,
         orgName, numChildren, locationPref, photoPref, additionalInfo,
-        agreeToTos, travelFee,
+        agreeToTos, travelFee, travelFeeStatus,
       };
       try {
         const qstashResponse = await fetch(buildQstashPublishUrl(qstashUrl, automationServiceUrl), {
