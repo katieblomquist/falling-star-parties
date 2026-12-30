@@ -11,6 +11,7 @@ frontend:
         - env | grep -e NOTION_KEY -e NOTION_DATABASE_ID >> .env.production
         - env | grep -e EMAIL_USER -e EMAIL_PASS -e EMAIL_FROM -e SMTP_HOST -e SMTP_PORT >> .env.production
         - env | grep -e RECAPTCHA_V3_SECRET_KEY >> .env.production
+        - env | grep -E '^(GOOGLE_KEY|KATIE_LAT|KATIE_LONG)=' >> .env.production
         - env | grep -e SLACK_BOT_TOKEN -e SLACK_SIGNING_SECRET -e SLACK_ADMIN_CHANNEL_ID >> .env.production
         - env | grep -e SQUARE_ACCESS_TOKEN -e SQUARE_LOCATION_ID -e SQUARE_WEBHOOK_SIGNATURE_KEY >> .env.production
         - env | grep -e GMAIL_CLIENT_ID -e GMAIL_CLIENT_SECRET >> .env.production
